@@ -1,0 +1,187 @@
+{
+  "experiment_name": "Robustness Evaluation Against Gaussian Noise",
+  "dataset": {
+    "path": "data/digits_autoencoder.csv",
+    "total_images": 1797,
+    "num_pixels": 64,
+    "image_shape": [
+      8,
+      8
+    ],
+    "split_counts": {
+      "train": 1257,
+      "validation": 270,
+      "test": 270
+    },
+    "evaluated_split": "test",
+    "evaluated_image_count": 270,
+    "normalized_range": [
+      0.0,
+      1.0
+    ]
+  },
+  "model_configs": {
+    "2": {
+      "latent_dim": 2,
+      "hidden_dim": 32,
+      "input_dim": 64,
+      "parameter_counts": {
+        "encoder": 2146,
+        "decoder": 2208,
+        "total": 4354
+      },
+      "best_epoch": 30,
+      "best_val_loss": 0.04345716370476617
+    },
+    "8": {
+      "latent_dim": 8,
+      "hidden_dim": 32,
+      "input_dim": 64,
+      "parameter_counts": {
+        "encoder": 2344,
+        "decoder": 2400,
+        "total": 4744
+      },
+      "best_epoch": 30,
+      "best_val_loss": 0.019685737402350814
+    },
+    "16": {
+      "latent_dim": 16,
+      "hidden_dim": 32,
+      "input_dim": 64,
+      "parameter_counts": {
+        "encoder": 2608,
+        "decoder": 2656,
+        "total": 5264
+      },
+      "best_epoch": 30,
+      "best_val_loss": 0.015272743503252665
+    }
+  },
+  "noise_levels": [
+    0.0,
+    0.1,
+    0.2,
+    0.4
+  ],
+  "random_seed": 42,
+  "evaluation": {
+    "target": "original clean test images",
+    "metrics": [
+      "MSE",
+      "RMSE",
+      "MAE"
+    ],
+    "rows": [
+      {
+        "model_type": "autoencoder_2",
+        "latent_dim": 2,
+        "noise_sigma": 0.0,
+        "test_mse": 0.04011717811226845,
+        "test_rmse": 0.2002927310519991,
+        "test_mae": 0.1289600431919098
+      },
+      {
+        "model_type": "autoencoder_2",
+        "latent_dim": 2,
+        "noise_sigma": 0.1,
+        "test_mse": 0.041608959436416626,
+        "test_rmse": 0.20398274298679442,
+        "test_mae": 0.1325121968984604
+      },
+      {
+        "model_type": "autoencoder_2",
+        "latent_dim": 2,
+        "noise_sigma": 0.2,
+        "test_mse": 0.04638445004820824,
+        "test_rmse": 0.21537049484135062,
+        "test_mae": 0.14098918437957764
+      },
+      {
+        "model_type": "autoencoder_2",
+        "latent_dim": 2,
+        "noise_sigma": 0.4,
+        "test_mse": 0.05880822613835335,
+        "test_rmse": 0.24250407447783914,
+        "test_mae": 0.16125185787677765
+      },
+      {
+        "model_type": "autoencoder_8",
+        "latent_dim": 8,
+        "noise_sigma": 0.0,
+        "test_mse": 0.018875975161790848,
+        "test_rmse": 0.13738986557163105,
+        "test_mae": 0.08234409987926483
+      },
+      {
+        "model_type": "autoencoder_8",
+        "latent_dim": 8,
+        "noise_sigma": 0.1,
+        "test_mse": 0.02164485491812229,
+        "test_rmse": 0.14712190495681562,
+        "test_mae": 0.09012603014707565
+      },
+      {
+        "model_type": "autoencoder_8",
+        "latent_dim": 8,
+        "noise_sigma": 0.2,
+        "test_mse": 0.02957640215754509,
+        "test_rmse": 0.17197791183040073,
+        "test_mae": 0.10728178918361664
+      },
+      {
+        "model_type": "autoencoder_8",
+        "latent_dim": 8,
+        "noise_sigma": 0.4,
+        "test_mse": 0.05527663230895996,
+        "test_rmse": 0.23510983031119725,
+        "test_mae": 0.15201100707054138
+      },
+      {
+        "model_type": "autoencoder_16",
+        "latent_dim": 16,
+        "noise_sigma": 0.0,
+        "test_mse": 0.01408736128360033,
+        "test_rmse": 0.11869019034275886,
+        "test_mae": 0.07036945968866348
+      },
+      {
+        "model_type": "autoencoder_16",
+        "latent_dim": 16,
+        "noise_sigma": 0.1,
+        "test_mse": 0.016262086108326912,
+        "test_rmse": 0.12752288464556827,
+        "test_mae": 0.07752971351146698
+      },
+      {
+        "model_type": "autoencoder_16",
+        "latent_dim": 16,
+        "noise_sigma": 0.2,
+        "test_mse": 0.024125689640641212,
+        "test_rmse": 0.15532446568599942,
+        "test_mae": 0.09457897394895554
+      },
+      {
+        "model_type": "autoencoder_16",
+        "latent_dim": 16,
+        "noise_sigma": 0.4,
+        "test_mse": 0.048936598002910614,
+        "test_rmse": 0.22121617934253954,
+        "test_mae": 0.1402972936630249
+      }
+    ]
+  },
+  "checkpoint_paths": {
+    "2": "models/autoencoder_2.pth",
+    "8": "models/autoencoder_8.pth",
+    "16": "models/autoencoder_16.pth"
+  },
+  "artifacts": {
+    "noisy_reconstructions": "noisy_reconstructions.png",
+    "noise_robustness": "noise_robustness.png",
+    "error_heatmaps": "error_heatmaps.png",
+    "model_comparison": "model_comparison.png",
+    "noise_metrics": "noise_metrics.csv",
+    "per_image_noise_metrics": "per_image_noise_metrics.csv"
+  }
+}

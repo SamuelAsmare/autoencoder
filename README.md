@@ -6,128 +6,451 @@ A reproducible PyTorch implementation and controlled comparison of symmetric ful
 
 ---
 
-## Key Results Summary
+## 1. Key Results Summary
 
-All three models share the same architecture (`64 → 32 (ReLU) → d (Linear) → 32 (ReLU) → 64 (Sigmoid)`), preprocessing (`float32 / 16`), exact MSE objective, optimizer (`Adam`, `lr = 0.005`), batch size (`64`), epochs (`30`), random seed (`42`), and identical mini-batch shuffle order (`torch.Generator().manual_seed(42)`).
+All three models share the same experimental setup:
 
-| Bottleneck `d` | Compression | Total Params (Enc / Dec) | Best Epoch | Best Val MSE | Held-Out Test MSE | Test RMSE (0–16 px) | Δ Test MSE vs. `d = 2` |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| **2** | 32× (3.1%) | 4,354 (2,146 / 2,208) | 30 | 0.043457 | **0.040117** | 3.205 | baseline |
-| **8** | 8× (12.5%) | 4,744 (2,344 / 2,400) | 30 | 0.019686 | **0.018876** | 2.198 | **−52.9%** |
-| **16** | 4× (25.0%) | 5,264 (2,608 / 2,656) | 30 | 0.015273 | **0.014087** | 1.899 | **−64.9%** |
+- **Architecture:** `64 → 32 (ReLU) → d (Linear) → 32 (ReLU) → 64 (Sigmoid)`
+- **Preprocessing:** `float32 / 16`
+- **Loss function:** Mean Squared Error (MSE)
+- **Optimizer:** Adam (`lr = 0.005`)
+- **Batch size:** `64`
+- **Training epochs:** `30`
+- **Random seed:** `42`
+- **Mini-batch shuffle:** Identical order using `torch.Generator().manual_seed(42)`
 
-- **Fixed reference test IDs (two smallest):** `5` and `13`
-- **Worst `d = 2` failure test IDs:** `1264` (`0.1077 → 0.0585 → 0.0239`) and `1505` (`0.0972 → 0.0184 → 0.0148`)
-- **Takeaway:** Widening `d` from 2 → 8 captures **81.6%** of the total MSE reduction achieved at `d = 16`, showing strong diminishing returns beyond 8 latent coordinates.
+### Model Performance Comparison
 
-> **Note on learning rate selection:** Before freezing the setup or accessing the test split, `lr ∈ {0.001, 0.002, 0.003, 0.005}` was checked on the **validation split only**. At `lr = 0.001`, `d = 16` was still under-converged after 30 epochs (`0.0366` vs. `0.0355` for `d = 8`). `lr = 0.005` was frozen uniformly for all three models before evaluating the test set.
+| Bottleneck | Compression | Parameters | Best Epoch | Val MSE | Test MSE | Test RMSE (px) | Δ Test MSE |
+|:----------:|:-----------:|-----------:|:----------:|--------:|---------:|---------------:|-----------:|
+| **2**  | 32× (3.1%)  | 4,354 | 30 | 0.043457 | **0.040117** | 3.205 | Baseline |
+| **8**  | 8× (12.5%)  | 4,744 | 30 | 0.019686 | **0.018876** | 2.198 | **−52.9%** |
+| **16** | 4× (25.0%)  | 5,264 | 30 | 0.015273 | **0.014087** | 1.899 | **−64.9%** |
+
+### Parameter Breakdown
+
+| Bottleneck | Encoder Parameters | Decoder Parameters | Total Parameters |
+|:----------:|-------------------:|-------------------:|-----------------:|
+| 2  | 2,146 | 2,208 | 4,354 |
+| 8  | 2,344 | 2,400 | 4,744 |
+| 16 | 2,608 | 2,656 | 5,264 |
+
+### Key Findings
+
+- **Fixed reference test IDs:** `5` and `13` (the two smallest test IDs).
+- **Worst d = 2 failure test IDs:** `1264` and `1505`.
+  - ID `1264`: MSE improved from `0.1077` to `0.0585` to `0.0239`.
+  - ID `1505`: MSE improved from `0.0972` to `0.0184` to `0.0148`.
+- **Main takeaway:** Increasing the bottleneck from 2 to 8 captures **81.6%** of the total MSE reduction achieved at d = 16, showing diminishing returns beyond 8 latent coordinates.
+
+> **Note on learning rate selection:** Before freezing the experimental setup or accessing the test split, learning rates in `{0.001, 0.002, 0.003, 0.005}` were evaluated using the validation split only. At `lr = 0.001`, d = 16 was still under-converged after 30 epochs (`0.0366` versus `0.0355` for d = 8). Therefore, `lr = 0.005` was selected and frozen uniformly for all three models before evaluating the test set.
 
 ---
 
-## Repository Structure
+## 2. Repository Structure
 
 ```text
 autoencoder/
+│
 ├── data/
-│   └── digits_autoencoder.csv          # Expected dataset location (1,797 rows)
-├── model.py                            # DigitAutoencoder PyTorch module & param counter
-├── train.py                            # Data checks, train/val loop, checkpoint selection
-├── evaluate.py                         # Frozen test evaluation, metrics JSON/CSV & plots
-├── demo.ipynb                          # End-to-end Jupyter walkthrough of training and evaluation
-├── build_report.py                     # Reproducible generator for report.pdf
-├── build_slides.py                     # Reproducible generator for slides.pptx
+│   └── digits_autoencoder.csv
+│
 ├── models/
-│   ├── autoencoder_2.pth               # Lowest-val-loss checkpoint (d = 2)
-│   ├── autoencoder_8.pth               # Lowest-val-loss checkpoint (d = 8)
-│   └── autoencoder_16.pth              # Lowest-val-loss checkpoint (d = 16)
+│   ├── autoencoder_2.pth
+│   ├── autoencoder_8.pth
+│   └── autoencoder_16.pth
+│
 ├── results/
-│   ├── training_history.json           # Full per-epoch train/val MSE & config metadata
-│   ├── training_history.csv            # Tabular per-epoch loss log
-│   ├── evaluation_summary.json         # Test metrics, failure diagnostics & comparisons
-│   ├── per_image_test_mse.csv          # Per-image test MSE for all 270 test IDs
-│   ├── training_curves.png             # Train & val MSE curves across 30 epochs
-│   ├── test_mse.png                    # Val vs. test MSE bars & per-image distributions
-│   ├── reference_reconstructions.png   # Test IDs 5 & 13 on fixed [0, 1] grayscale
-│   ├── failure_analysis.png            # Worst d=2 IDs 1264 & 1505 + |x − x'| error maps
-│   └── latent_space_2d.png             # Unlabeled 2D test latent codes colored by ink density
-├── report.pdf                          # 2-page report with embedded figures & analyses
-├── slides.pptx                         # 5-slide presentation deck with speaker notes
-├── requirements.txt                    # Pinned Python dependencies
-└── README.md                           # This file
+│   ├── training_history.json
+│   ├── training_history.csv
+│   ├── evaluation_summary.json
+│   ├── per_image_test_mse.csv
+│   ├── training_curves.png
+│   ├── test_mse.png
+│   ├── reference_reconstructions.png
+│   ├── failure_analysis.png
+│   └── latent_space_2d.png
+│
+├── model.py
+├── train.py
+├── evaluate.py
+├── demo.ipynb
+├── build_report.py
+├── build_slides.py
+├── requirements.txt
+├── report.pdf
+├── slides.pptx
+└── README.md
 ```
+
+### Main Files and Their Responsibilities
+
+| File / Directory | Responsibility |
+|---|---|
+| `data/` | Contains the handwritten digit dataset. |
+| `models/` | Stores trained PyTorch model checkpoints. |
+| `results/` | Stores evaluation metrics, training logs, and visualizations. |
+| `model.py` | Defines the autoencoder architecture and parameter counter. |
+| `train.py` | Performs data validation, training, validation, and checkpoint selection. |
+| `evaluate.py` | Evaluates frozen checkpoints on the test split and generates metrics and plots. |
+| `demo.ipynb` | Provides an end-to-end Jupyter notebook walkthrough. |
+| `build_report.py` | Generates the PDF report. |
+| `build_slides.py` | Generates the PowerPoint presentation. |
+| `requirements.txt` | Lists the required Python dependencies. |
+| `report.pdf` | Contains the two-page assignment report. |
+| `slides.pptx` | Contains the five-slide presentation deck. |
 
 ---
 
-## Expected Dataset Location & Verification
+## 3. Expected Dataset Location and Verification
 
-Place `digits_autoencoder.csv` at:
+Place the dataset at:
 
 ```text
 data/digits_autoencoder.csv
 ```
 
-`train.py` automatically verifies:
-- Exact schema: `sample_id`, `split`, `pixel_00` … `pixel_63` (row-major 8×8 image)
-- Total rows: **1,797**, zero missing values, zero duplicate `sample_id`s
-- Exact partitions: `train = 1,257`, `validation = 270`, `test = 270`
-- Pixel values: exact integers in `[0, 16]`, converted to `float32` and divided by `16.0` → `[0.0, 1.0]`
-- Strict split hygiene: `train.py` never accesses the `test` partition; only `evaluate.py` evaluates it using the frozen checkpoints.
+The training script (`train.py`) automatically verifies the dataset before training.
+
+### Dataset Validation
+
+| Property | Expected Value |
+|---|---|
+| Total samples | 1,797 |
+| Input features | 64 pixels |
+| Image dimensions | 8 × 8 |
+| Training samples | 1,257 |
+| Validation samples | 270 |
+| Test samples | 270 |
+| Missing values | 0 |
+| Duplicate sample IDs | 0 |
+| Pixel value range | Integer values from 0 to 16 |
+
+### Dataset Schema
+
+The CSV file contains:
+
+- `sample_id`: Unique identifier for each image.
+- `split`: Dataset partition (`train`, `validation`, or `test`).
+- `pixel_00` through `pixel_63`: The 64 pixel values representing an 8×8 grayscale image in row-major order.
+
+### Preprocessing
+
+The original pixel values range from 0 to 16.
+
+They are converted to `float32` and normalized by dividing by 16:
+
+\[
+X_{\text{normalized}} = \frac{X}{16.0}
+\]
+
+Therefore, the normalized pixel values fall within:
+
+\[
+X_{\text{normalized}}\in[0,1]
+\]
+
+### Data Leakage Prevention
+
+The project follows strict dataset split hygiene:
+
+1. `train.py` accesses only the training and validation partitions.
+2. The validation partition is used for checkpoint selection.
+3. The test partition is not accessed during training or model selection.
+4. `evaluate.py` evaluates the frozen best-validation checkpoints on the test partition.
+
+This ensures that the final test results provide an independent evaluation of the trained models.
 
 ---
 
-## Environment & Package Versions
+## 4. Autoencoder Architecture
 
-Tested on Linux (CPU-only, deterministic PyTorch algorithms enabled):
+All three models use the same symmetric fully connected architecture, with only the bottleneck dimension changing.
 
-- **Python:** `3.14.4`
-- **torch:** `2.16.0+cpu`
-- **numpy:** `2.5.5`
-- **matplotlib:** `3.11.2`
-- **reportlab:** `5.1.3` (used to generate `report.pdf`)
-- **python-pptx:** `1.0.2` (used to generate `slides.pptx`)
-- **pillow:** `13.0.0`
-- **ipykernel:** `7.4.0` (for running `demo.ipynb`)
-- **Random seed:** `42` (Python `random`, NumPy, PyTorch, and `DataLoader` `Generator`)
+### Architecture
+
+\[
+64\rightarrow32\rightarrow d\rightarrow32\rightarrow64
+\]
+
+Where:
+
+\[
+d\in\{2,8,16\}
+\]
+
+### Encoder
+
+The encoder compresses the original 64-dimensional input into a smaller latent representation.
+
+\[
+64\rightarrow32\rightarrow d
+\]
+
+- Input layer: 64 neurons.
+- Hidden layer: 32 neurons with ReLU activation.
+- Latent layer: d neurons with linear activation.
+
+### Decoder
+
+The decoder reconstructs the original input from the compressed latent representation.
+
+\[
+d\rightarrow32\rightarrow64
+\]
+
+- Input: d latent values.
+- Hidden layer: 32 neurons with ReLU activation.
+- Output layer: 64 neurons with Sigmoid activation.
+
+### Bottleneck Comparison
+
+| Bottleneck | Latent Representation | Compression Ratio |
+|:----------:|:---------------------:|:-----------------:|
+| 2  | 2 numbers | 32× |
+| 8  | 8 numbers | 8× |
+| 16 | 16 numbers | 4× |
+
+The experiment investigates how much reconstruction information can be preserved when the original 64-dimensional representation is compressed into increasingly smaller latent spaces.
 
 ---
 
-## Setup & Run Commands
+## 5. Environment and Package Versions
+
+The project was tested on Linux using CPU-only execution with deterministic PyTorch algorithms enabled.
+
+### Software Environment
+
+| Component | Version |
+|---|---|
+| Operating System | Linux |
+| Python | 3.14.4 |
+| PyTorch | 2.16.0+cpu |
+| NumPy | 2.5.5 |
+| Matplotlib | 3.11.2 |
+| ReportLab | 5.1.3 |
+| python-pptx | 1.0.2 |
+| Pillow | 13.0.0 |
+| ipykernel | 7.4.0 |
+
+### Reproducibility Configuration
+
+The random seed is fixed at:
+
+```python
+SEED = 42
+```
+
+It is applied to:
+
+- Python `random`
+- NumPy
+- PyTorch
+- DataLoader generator
+
+The DataLoader uses:
+
+```python
+torch.Generator().manual_seed(42)
+```
+
+This ensures identical mini-batch shuffle order across the three model experiments.
+
+---
+
+## 6. Setup and Installation
+
+### Step 1. Clone the Repository
 
 ```bash
-# 1. Create and activate virtual environment
-python3 -m venv .venv
-source .venv/bin/activate
+git clone https://github.com/SamuelAsmare/autoencoder.git
+cd autoencoder
+```
 
-# 2. Install exact pinned dependencies (CPU PyTorch)
+### Step 2. Create a Virtual Environment
+
+```bash
+python3 -m venv .venv
+```
+
+### Step 3. Activate the Environment
+
+```bash
+source .venv/bin/activate
+```
+
+### Step 4. Install Dependencies
+
+```bash
 pip install --upgrade pip
 pip install -r requirements.txt
+```
 
-# 2a. In VS Code, select this environment as the notebook kernel and open demo.ipynb
-#     Run All for the complete data, training, test evaluation, and figure workflow.
+### Step 5. Select the Jupyter Kernel in VS Code
 
-# 3. Inspect model architecture & parameter counts (optional)
+1. Open the project in VS Code.
+2. Open `demo.ipynb`.
+3. Click the kernel selector in the top-right corner.
+4. Select the Python interpreter from `.venv`.
+5. Run the notebook cells.
+
+---
+
+## 7. Running the Project
+
+The following commands execute the complete project workflow.
+
+### 1. Inspect the Model Architecture
+
+```bash
 python model.py
+```
 
-# 4. Train d = 2, 8, and 16 models from scratch (train + validation only)
+Displays the model architecture and parameter counts.
+
+### 2. Train the Autoencoders
+
+```bash
 python train.py
+```
 
-# 5. Evaluate frozen best-validation checkpoints on test split & generate all figures
+Trains the three autoencoders using the training and validation partitions.
+
+The trained checkpoints are saved in:
+
+```text
+models/
+├── autoencoder_2.pth
+├── autoencoder_8.pth
+└── autoencoder_16.pth
+```
+
+### 3. Evaluate the Models
+
+```bash
 python evaluate.py
+```
 
-# 6. Rebuild the 2-page PDF report and 5-slide PowerPoint deck (optional)
+Evaluates the frozen checkpoints on the test partition and generates:
+
+- Test reconstruction metrics.
+- Per-image test MSE.
+- Model comparison results.
+- Training and evaluation visualizations.
+- Reference reconstruction comparisons.
+- Failure analysis.
+- Latent space visualization.
+
+### 4. Generate the PDF Report
+
+```bash
 python build_report.py
+```
+
+Generates:
+
+```text
+report.pdf
+```
+
+### 5. Generate the PowerPoint Presentation
+
+```bash
 python build_slides.py
 ```
 
-The notebook uses the same functions and outputs as the scripts. It expects to be run with the project root as the working directory (or opened from a subdirectory beneath it).
+Generates:
 
-Running `train.py` takes ~25–30 seconds on CPU; `evaluate.py` takes ~5–10 seconds.
+```text
+slides.pptx
+```
+
+### 6. Run the Complete Jupyter Notebook
+
+Open:
+
+```text
+demo.ipynb
+```
+
+Select the `.venv` kernel and use **Run All** to execute the complete data, training, evaluation, and visualization workflow.
 
 ---
 
-## References & Disclosure
+## 8. Expected Runtime
 
-- scikit-learn Optical Recognition of Handwritten Digits dataset (`load_digits`, Alpaydin & Kaynak, 1998)
-- PyTorch Optimization Tutorial (`https://pytorch.org/tutorials/beginner/basics/optimization_tutorial.html`)
-- Course lecture: *Learning Without Labels — Autoencoders and Representation Learning* (Birhane Gulilat, Dec 2026)
-- **AI Assistance Disclosure:** An AI coding assistant (Antigravity / Gemini) was used to help implement the PyTorch scripts, Matplotlib visualizations, ReportLab PDF report, and PowerPoint slides. All reported numbers, checkpoints, and figures were generated by running the submitted reproducible scripts on `data/digits_autoencoder.csv`.
+Approximate execution times on the tested CPU environment:
+
+| Script | Expected Runtime |
+|---|---:|
+| `model.py` | A few seconds |
+| `train.py` | 25–30 seconds |
+| `evaluate.py` | 5–10 seconds |
+| `build_report.py` | Depends on report generation |
+| `build_slides.py` | Depends on slide generation |
+
+Actual execution times depend on the machine and environment.
+
+---
+
+## 9. Bonus Experiment: Robustness Evaluation Against Gaussian Noise
+
+This bonus experiment evaluates the three already-trained autoencoders under controlled Gaussian-noise perturbations. It does **not** train, fine-tune, or modify the checkpoints. It uses only the held-out test partition of 270 normalized 8x8 digit images.
+
+### Purpose and Noise Model
+
+Gaussian noise simulates random pixel-level measurement or sensor disturbances. For a clean normalized image $x \in [0,1]^{64}$, a noisy copy is generated with:
+
+\[
+x_{\mathrm{noisy}}=\operatorname{clamp}(x+\epsilon,0,1),
+\qquad
+\epsilon=\sigma z,\quad z\sim\mathcal{N}(0,I)
+\]
+
+The noise standard deviations are `0.00` (clean baseline), `0.10` (low), `0.20` (medium), and `0.40` (high). Seed `42` controls generation, and one identical noisy tensor is reused across the d=2, d=8, and d=16 models at each noise level.
+
+### Existing Models and Evaluation
+
+The experiment loads `models/autoencoder_2.pth`, `models/autoencoder_8.pth`, and `models/autoencoder_16.pth`, restores their `model_state_dict`, and places each model in evaluation mode. Reconstruction quality is measured against the original clean test images:
+
+- **MSE:** mean squared pixel error over all test images and pixels
+- **RMSE:** square root of MSE
+- **MAE:** mean absolute pixel error
+
+Per-image MSE, RMSE, and MAE are also retained for all 270 test images.
+
+### Running the Experiment
+
+From the project root:
+
+```bash
+python bonus/noise_experiment.py
+```
+
+The standalone script creates the following files in `bonus/results/`:
+
+- `noisy_reconstructions.png`
+- `noise_robustness.png`
+- `error_heatmaps.png`
+- `model_comparison.png`
+- `noise_metrics.csv`
+- `per_image_noise_metrics.csv`
+- `noise_summary.json`
+
+The same experiment is integrated into `autoencoder.ipynb` after the original evaluation. Run the notebook from top to bottom to reproduce the data verification, original workflow, bonus experiment, tables, and displayed figures.
+
+### Actual Measured Findings
+
+| Latent dimension | σ=0.00 MSE | σ=0.10 MSE | σ=0.20 MSE | σ=0.40 MSE |
+|:----------------:|-----------:|-----------:|-----------:|-----------:|
+| 2 | 0.04011718 | 0.04160896 | 0.04638445 | 0.05880823 |
+| 8 | 0.01887598 | 0.02164485 | 0.02957640 | 0.05527663 |
+| 16 | 0.01408736 | 0.01626209 | 0.02412569 | 0.04893660 |
+
+Every model's reconstruction error increases as Gaussian noise increases. The d=16 model has the lowest MSE, RMSE, and MAE at every tested noise level. The d=2 model has the highest absolute MSE at each noisy level, so it is the least robust of the three in this setting.
+
+The d=16 model improves absolute clean reconstruction and remains best under noise, but larger latent capacity does not make it immune to degradation: its MSE increases from `0.01408736` to `0.04893660` from sigma 0.00 to 0.40. This is a 247.4% relative increase, compared with 46.6% for d=2 and 192.9% for d=8. Baseline size strongly affects relative comparisons, so absolute and relative degradation should be considered separately.
+
+### Limitations
+
+The findings are limited to 270 held-out test images, a single fixed random seed, four zero-mean Gaussian-noise levels, and frozen checkpoints trained only on clean images. The experiment does not test all possible noise realizations, spatially correlated noise, occlusion, adversarial noise, or repeated denoising behavior. It cannot establish that larger latent capacity is universally more robust.

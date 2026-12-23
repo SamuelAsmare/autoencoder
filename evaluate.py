@@ -642,7 +642,7 @@ def main() -> None:
         latents_2d=latents[2],
         test_pixels=test_pixels,
         test_ids=test_ids,
-        ref_ids=ref_ids,
+        ref_ids=ref_ids,   
         worst_ids=worst_ids,
         out_path=args.results_dir / "latent_space_2d.png",
     )
